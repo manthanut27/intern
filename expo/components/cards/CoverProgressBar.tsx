@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, radii, spacing, typography } from '@/constants/theme';
 import { MoneyText } from '@/components/ui/MoneyText';
@@ -53,9 +53,9 @@ export function CoverProgressBar({
   const availablePct =
     denominator > 0 ? Math.max(0, 100 - usedPct - heldPct) : 0;
 
-  const usedAnim = useRef(new Animated.Value(0)).current;
-  const heldAnim = useRef(new Animated.Value(0)).current;
-  const availAnim = useRef(new Animated.Value(0)).current;
+  const [usedAnim] = useState(() => new Animated.Value(0));
+  const [heldAnim] = useState(() => new Animated.Value(0));
+  const [availAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const anim = Animated.parallel([

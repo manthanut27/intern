@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -50,7 +50,7 @@ export function PrimaryButton({
 }: PrimaryButtonProps): React.ReactElement {
   const isDisabled = disabled || loading;
   const palette = VARIANT_BG[variant];
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
 
   const handlePressIn = () => {
     if (!isDisabled) {

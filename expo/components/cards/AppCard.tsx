@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -33,9 +33,9 @@ export function AppCard({
   style,
   testID,
 }: AppCardProps): React.ReactElement {
-  const opacity = useRef(new Animated.Value(animated ? 0 : 1)).current;
-  const translateY = useRef(new Animated.Value(animated ? 8 : 0)).current;
-  const scale = useRef(new Animated.Value(1)).current;
+  const [opacity] = useState(() => new Animated.Value(animated ? 0 : 1));
+  const [translateY] = useState(() => new Animated.Value(animated ? 8 : 0));
+  const [scale] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (!animated) {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Rect } from 'react-native-svg';
 import { colors } from '@/constants/theme';
@@ -83,9 +83,9 @@ export function AppIcon({
   style,
   testID,
 }: AppIconProps): React.ReactElement {
-  const scale = useRef(new Animated.Value(animation === 'pop' ? 0.82 : 1)).current;
-  const opacity = useRef(new Animated.Value(1)).current;
-  const rotate = useRef(new Animated.Value(0)).current;
+  const [scale] = useState(() => new Animated.Value(animation === 'pop' ? 0.82 : 1));
+  const [opacity] = useState(() => new Animated.Value(1));
+  const [rotate] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const isTest = Boolean(process.env.JEST_WORKER_ID);

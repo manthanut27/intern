@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, radii, spacing, typography } from '@/constants/theme';
 
@@ -118,8 +118,8 @@ export function StatusBadge({
   const palette = TONE_COLORS[resolvedTone];
   const shouldPulse = showDot && PULSING_STATUSES.has(normalized);
 
-  const pulseOpacity = useRef(new Animated.Value(1)).current;
-  const pulseScale = useRef(new Animated.Value(1)).current;
+  const [pulseOpacity] = useState(() => new Animated.Value(1));
+  const [pulseScale] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (!shouldPulse || process.env.JEST_WORKER_ID) {

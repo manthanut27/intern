@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { Stack, useRouter, useSegments, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -105,21 +105,21 @@ function AuthAndLifecycleGuard(): React.ReactElement | null {
 }
 
 export default function RootLayout(): React.ReactElement {
-  const queryClientRef = useRef<QueryClient | null>(null);
-  if (!queryClientRef.current) {
-    queryClientRef.current = new QueryClient({
-      defaultOptions: {
-        queries: {
-          retry: 1,
-          staleTime: 30_000,
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: 1,
+            staleTime: 30_000,
+          },
         },
-      },
-    });
-  }
+      }),
+  );
 
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={queryClientRef.current}>
+      <QueryClientProvider client={queryClient}>
         <StatusBar style="dark" />
         <AuthAndLifecycleGuard />
         <Stack screenOptions={{ headerShown: false }} />
