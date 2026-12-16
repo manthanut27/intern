@@ -7,6 +7,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const authRoutes = require('./routes/auth');
 const catalogRoutes = require('./routes/catalog');
 const adminRoutes = require('./routes/admin');
+const userRoutes = require('./routes/users');
 const preauthRoutes = require('./routes/preauths');
 const settlementRoutes = require('./routes/settlements');
 const reportRoutes = require('./routes/reports');
@@ -38,6 +39,7 @@ function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api', catalogRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/users', userRoutes);
   app.use('/api', preauthRoutes);
   app.use('/api', settlementRoutes);
   app.use('/api', reportRoutes);

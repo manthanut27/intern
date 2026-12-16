@@ -17,6 +17,7 @@ async function seedDatabase({ dbNameOverride = null, reset = true } = {}) {
     password: adminPassword,
     database: dbName,
     timezone: 'Z',
+    allowPublicKeyRetrieval: true,
   });
   await conn.query("SET time_zone = '+00:00'");
 

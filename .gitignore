@@ -1,0 +1,8 @@
+# Environment variables
+.env
+
+# Graphify generated outputs
+graphify-out/
+
+# Local documentation
+documents/

@@ -28,6 +28,7 @@ async function runMigrations({ dbNameOverride = null, configureRestrictedUser = 
     password: adminPassword,
     timezone: 'Z',
     multipleStatements: false,
+    allowPublicKeyRetrieval: true,
   });
 
   try {
