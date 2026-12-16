@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getDemoModeUser, runDemoAdapter } from './demoPreview';
 
 export const TOKEN_KEY = 'preauth_token';
 
@@ -8,6 +9,10 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+  if (getDemoModeUser() && !config.url?.includes('/auth/login')) {
+    config.adapter = () => runDemoAdapter(config);
+    return config;
+  }
   const token = sessionStorage.getItem(TOKEN_KEY);
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;

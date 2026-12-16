@@ -28,7 +28,7 @@ async function runMigrations({ dbNameOverride = null, configureRestrictedUser = 
     password: adminPassword,
     timezone: 'Z',
     multipleStatements: false,
-    allowPublicKeyRetrieval: true,
+    allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL !== 'false',
   });
 
   try {
@@ -79,7 +79,6 @@ async function runMigrations({ dbNameOverride = null, configureRestrictedUser = 
           `CREATE USER IF NOT EXISTS ?@? IDENTIFIED BY ?`,
           [appUser, hostScope, appPass]
         );
-        await conn.query(`REVOKE ALL PRIVILEGES, GRANT OPTION FROM ?@?`, [appUser, hostScope]).catch(() => {});
         for (const tbl of mutableTables) {
           await conn.query(
             `GRANT SELECT, INSERT, UPDATE, DELETE ON \`${dbName}\`.\`${tbl}\` TO ?@?`,
@@ -87,6 +86,9 @@ async function runMigrations({ dbNameOverride = null, configureRestrictedUser = 
           );
         }
         for (const tbl of insertOnlyTables) {
+          await conn
+            .query(`REVOKE UPDATE, DELETE ON \`${dbName}\`.\`${tbl}\` FROM ?@?`, [appUser, hostScope])
+            .catch(() => {});
           await conn.query(
             `GRANT SELECT, INSERT ON \`${dbName}\`.\`${tbl}\` TO ?@?`,
             [appUser, hostScope]

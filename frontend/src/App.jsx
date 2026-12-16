@@ -2,8 +2,12 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './context/useAuth';
+import { getDefaultRouteForRole } from './utils/format';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
+import HospitalDeskHome from './pages/HospitalDeskHome';
+import MedicalOfficerCockpit from './pages/MedicalOfficerCockpit';
+import ClaimsManagerWorkbench from './pages/ClaimsManagerWorkbench';
 import DashboardPage from './pages/DashboardPage';
 import MemberSearchPage from './pages/MemberSearchPage';
 import HospitalsPage from './pages/HospitalsPage';
@@ -24,13 +28,10 @@ const queryClient = new QueryClient({
 });
 
 function DefaultRedirect() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  if (loading) return <div style={{ padding: 32 }}>Loading session...</div>;
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role === 'member') return <Navigate to="/my-cover" replace />;
-  if (user.role === 'admin') return <Navigate to="/admin" replace />;
-  if (user.role === 'medical_officer') return <Navigate to="/preauths?queue=pending" replace />;
-  if (user.role === 'claims_manager') return <Navigate to="/preauths?status=Discharged" replace />;
-  return <Navigate to="/dashboard" replace />;
+  return <Navigate to={getDefaultRouteForRole(user.role)} replace />;
 }
 
 function Protected({ roles, children }) {
@@ -52,6 +53,49 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/" element={<DefaultRedirect />} />
 
+            {/* Dedicated Role Home Workbenches */}
+            <Route
+              path="/desk"
+              element={
+                <Protected roles={['hospital_desk']}>
+                  <HospitalDeskHome />
+                </Protected>
+              }
+            />
+            <Route
+              path="/review"
+              element={
+                <Protected roles={['medical_officer']}>
+                  <MedicalOfficerCockpit />
+                </Protected>
+              }
+            />
+            <Route
+              path="/settlements"
+              element={
+                <Protected roles={['claims_manager']}>
+                  <ClaimsManagerWorkbench />
+                </Protected>
+              }
+            />
+            <Route
+              path="/my-cover"
+              element={
+                <Protected roles={['member']}>
+                  <MemberPortalPage />
+                </Protected>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <Protected roles={['admin']}>
+                  <AdminPage />
+                </Protected>
+              }
+            />
+
+            {/* Operational, Clinical & Financial Views */}
             <Route
               path="/dashboard"
               element={
@@ -113,22 +157,6 @@ export default function App() {
               element={
                 <Protected roles={STAFF_ROLES}>
                   <ReportsPage />
-                </Protected>
-              }
-            />
-            <Route
-              path="/my-cover"
-              element={
-                <Protected roles={['member']}>
-                  <MemberPortalPage />
-                </Protected>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <Protected roles={['admin']}>
-                  <AdminPage />
                 </Protected>
               }
             />
