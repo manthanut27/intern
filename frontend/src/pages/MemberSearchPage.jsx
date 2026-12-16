@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Search, ShieldAlert, FilePlus2 } from 'lucide-react';
+import { FilePlus2, Search, ShieldAlert, X } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/useAuth';
 import CoverBar from '../components/CoverBar';
@@ -18,13 +18,17 @@ export default function MemberSearchPage() {
     queryFn: async () => (await api.get('/members', { params: { q: queryText } })).data.members,
   });
 
-  const { data: detailData } = useQuery({
-    queryKey: ['member-detail', selectedId],
-    queryFn: async () => (await api.get(`/members/${selectedId}`)).data,
-    enabled: Boolean(selectedId),
-  });
-
   const members = listData || [];
+  const effectiveSelectedId =
+    selectedId && members.some((m) => m.member.id === selectedId)
+      ? selectedId
+      : members[0]?.member?.id || null;
+
+  const { data: detailData } = useQuery({
+    queryKey: ['member-detail', effectiveSelectedId],
+    queryFn: async () => (await api.get(`/members/${effectiveSelectedId}`)).data,
+    enabled: Boolean(effectiveSelectedId),
+  });
 
   return (
     <div>
@@ -39,15 +43,19 @@ export default function MemberSearchPage() {
 
       <div className="card" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', gap: 10 }}>
-          <div style={{ position: 'relative', flex: 1 }}>
-            <Search size={16} style={{ position: 'absolute', left: 11, top: 11, color: 'var(--text-muted)' }} />
+          <div className="input-wrap" style={{ flex: 1 }}>
+            <Search size={16} className="input-icon-left" />
             <input
-              className="input"
-              style={{ paddingLeft: 34 }}
+              className="input has-left has-right"
               placeholder="Search MEM-101, POL-FAM-001, Aarav Sharma, or 9876543210..."
               value={queryText}
               onChange={(e) => setQueryText(e.target.value)}
             />
+            {queryText && (
+              <button type="button" className="input-icon-btn" onClick={() => setQueryText('')} aria-label="Clear search">
+                <X size={14} />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -57,6 +65,10 @@ export default function MemberSearchPage() {
           <div className="card-title">Matching Members ({members.length})</div>
           {isLoading ? (
             <div>Searching...</div>
+          ) : members.length === 0 ? (
+            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>
+              No members found for &ldquo;{queryText}&rdquo;.
+            </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {members.map((m) => (
@@ -65,8 +77,8 @@ export default function MemberSearchPage() {
                   onClick={() => setSelectedId(m.member.id)}
                   style={{
                     border: '1px solid',
-                    borderColor: selectedId === m.member.id ? 'var(--primary)' : 'var(--border)',
-                    background: selectedId === m.member.id ? 'var(--primary-soft)' : 'var(--surface)',
+                    borderColor: effectiveSelectedId === m.member.id ? 'var(--primary)' : 'var(--border)',
+                    background: effectiveSelectedId === m.member.id ? 'var(--primary-soft)' : 'var(--surface)',
                     borderRadius: 8,
                     padding: 12,
                     cursor: 'pointer',

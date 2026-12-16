@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Building2 } from 'lucide-react';
+import { Building2, MapPin, ShieldCheck } from 'lucide-react';
 import api from '../api/client';
+import { useAuth } from '../context/useAuth';
 import { formatDateOnly } from '../utils/format';
 
 export default function HospitalsPage() {
+  const { user } = useAuth();
   const [city, setCity] = useState('');
+  const isMember = user?.role === 'member';
 
   const { data: hospitals = [], isLoading } = useQuery({
     queryKey: ['hospitals', city],
@@ -16,14 +19,18 @@ export default function HospitalsPage() {
     <div>
       <div className="page-header">
         <div>
-          <h1>Network Hospitals Directory</h1>
-          <p className="page-subtitle">Search empanelled cashless hospitals by city and verify contract validity</p>
+          <h1>{isMember ? 'Find Cashless Network Hospitals' : 'Network Hospitals Directory'}</h1>
+          <p className="page-subtitle">
+            {isMember
+              ? 'Search empanelled cashless hospitals near you and check active cashless status'
+              : 'Search empanelled cashless hospitals by city and verify contract validity, discounts & TDS'}
+          </p>
         </div>
       </div>
 
       <div className="card" style={{ marginBottom: 16 }}>
-        <div className="field" style={{ maxWidth: 340 }}>
-          <label>Filter by City (FR-02)</label>
+        <div className="field" style={{ maxWidth: 360 }}>
+          <label>Search by City</label>
           <input
             className="input"
             placeholder="e.g. Mumbai, Pune, Delhi..."
@@ -33,10 +40,32 @@ export default function HospitalsPage() {
         </div>
       </div>
 
-      <div className="card">
-        {isLoading ? (
-          <div>Loading hospitals...</div>
-        ) : (
+      {isLoading ? (
+        <div className="card">Loading hospitals...</div>
+      ) : isMember ? (
+        <div className="grid-3">
+          {hospitals.map((h) => (
+            <div key={h.id} className="card" style={{ marginTop: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Building2 size={18} color="var(--primary)" />
+                  <strong>{h.name}</strong>
+                </div>
+                <span className={`badge ${h.suspended ? 'badge-danger' : 'badge-success'}`}>
+                  {h.suspended ? 'Suspended' : 'Cashless Active'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-muted)' }}>
+                <MapPin size={14} /> {h.city} • {h.tier}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)' }}>
+                <ShieldCheck size={14} /> Valid until <span className="mono">{formatDateOnly(h.contract_end)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="card">
           <div className="table-wrap">
             <table>
               <thead>
@@ -78,8 +107,8 @@ export default function HospitalsPage() {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

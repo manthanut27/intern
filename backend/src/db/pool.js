@@ -14,6 +14,7 @@ function getDbConfig(overrides = {}) {
     timezone: 'Z', // Store and read DATETIME in UTC
     decimalNumbers: false, // Keep DECIMAL as exact strings for decimal.js
     multipleStatements: false,
+    allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL !== 'false',
     ...overrides,
   };
 }

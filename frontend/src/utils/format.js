@@ -1,3 +1,5 @@
+import api from '../api/client';
+
 const inrFormatter = new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -53,6 +55,83 @@ export const ROLE_LABELS = {
   member: 'Member',
   admin: 'Admin',
 };
+
+export const ROLE_META = {
+  hospital_desk: {
+    label: 'Hospital Desk',
+    portalTitle: 'Provider Cashless Desk',
+    tagline: 'Intake, eligibility verification, enhancements & final billing',
+    defaultRoute: '/desk',
+    badgeClass: 'badge-teal',
+    accent: '#059669',
+  },
+  medical_officer: {
+    label: 'Medical Officer',
+    portalTitle: 'Clinical Adjudication Cockpit',
+    tagline: 'SLA-prioritized medical triage, clinical queries & BR-07 approvals',
+    defaultRoute: '/review',
+    badgeClass: 'badge-teal',
+    accent: '#0d9488',
+  },
+  claims_manager: {
+    label: 'Claims Manager',
+    portalTitle: 'Settlement & Payout Ledger',
+    tagline: 'Bill verification, dual-approval governance & NEFT/RTGS disbursement',
+    defaultRoute: '/settlements',
+    badgeClass: 'badge-success',
+    accent: '#047857',
+  },
+  member: {
+    label: 'Policyholder',
+    portalTitle: 'My Health Cover Wallet',
+    tagline: 'Cashless E-Card, live sum insured balance & request tracking',
+    defaultRoute: '/my-cover',
+    badgeClass: 'badge-success',
+    accent: '#10b981',
+  },
+  admin: {
+    label: 'System Admin',
+    portalTitle: 'Governance & Rules Plane',
+    tagline: 'Hospital network, policies, master clinical lists & versioned rules',
+    defaultRoute: '/admin',
+    badgeClass: 'badge-success',
+    accent: '#15803d',
+  },
+};
+
+export function getDefaultRouteForRole(role) {
+  return ROLE_META[role]?.defaultRoute || '/login';
+}
+
+export const PREAUTH_FLOW_STEPS = [
+  'Submitted',
+  'Under review',
+  'Approved',
+  'Admitted',
+  'Discharged',
+  'Settled',
+  'Paid',
+];
+
+export function getFlowStepIndex(status) {
+  if (status === 'Draft') return -1;
+  if (status === 'Query') return 1;
+  if (status === 'Enhancement pending') return 3;
+  if (status === 'Rejected' || status === 'Rejected (no response)') return 1;
+  return PREAUTH_FLOW_STEPS.indexOf(status);
+}
+
+export async function openBlobEndpoint(url, filename) {
+  const res = await api.get(url, { responseType: 'blob' });
+  const blobUrl = URL.createObjectURL(res.data);
+  const win = window.open(blobUrl, '_blank');
+  if (!win) {
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = filename;
+    a.click();
+  }
+}
 
 export function getSlaInfo(preauth, nowMs = Date.now()) {
   if (!preauth?.due_at) return null;

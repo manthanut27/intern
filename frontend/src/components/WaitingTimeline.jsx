@@ -30,7 +30,7 @@ export default function WaitingTimeline({ timeline = [], waitingPeriods = null }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ fontWeight: 700, fontSize: 13 }}>Waiting-Period Timeline (BR-02 to BR-04)</div>
+      <div style={{ fontWeight: 700, fontSize: 13.5 }}>Policy Waiting Periods</div>
       <div className="grid-2">
         {items.map((item) => (
           <div

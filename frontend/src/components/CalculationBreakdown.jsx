@@ -11,7 +11,7 @@ export default function CalculationBreakdown({ calculation, indicative = false }
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {indicative && (
         <div className="alert alert-info">
-          <strong>Indicative Cost Preview (X-01):</strong> Uses exact BR-07 rules, holds no money, and saves no records.
+          <strong>Cost Preview:</strong> Indicative estimate using policy rules — holds no cover balance and saves no draft.
         </div>
       )}
 
@@ -40,7 +40,7 @@ export default function CalculationBreakdown({ calculation, indicative = false }
       </div>
 
       <div>
-        <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Step-by-Step BR-07 Calculation</div>
+        <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Step-by-Step Calculation</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {steps.map((s) => (
             <div
