@@ -364,9 +364,12 @@ router.post('/payments/:id/reverse', authenticate, requireRole('claims_manager')
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
 
     const result = await withTransaction(async (conn) => {
-      const [rows] = await conn.query('SELECT * FROM payments WHERE id = ? FOR UPDATE', [paymentId]);
+      const [rows] = await conn.query('SELECT * FROM payments WHERE id = ?', [paymentId]);
       if (rows.length === 0) return { error: 'Payment not found', status: 404 };
       const orig = rows[0];
+
+      // Lock parent settlement row instead of insert-only payments table (MySQL 8.0 requires UPDATE/LOCK TABLES for FOR UPDATE)
+      const [setRows] = await conn.query('SELECT * FROM settlements WHERE id = ? FOR UPDATE', [orig.settlement_id]);
 
       if (orig.kind !== 'payment') {
         return { error: 'Cannot reverse a reversal entry', status: 400 };
@@ -382,7 +385,6 @@ router.post('/payments/:id/reverse', authenticate, requireRole('claims_manager')
         return { error: `Reversal reference '${revRef}' already exists`, status: 409 };
       }
 
-      const [setRows] = await conn.query('SELECT * FROM settlements WHERE id = ?', [orig.settlement_id]);
       const [paRows] = await conn.query('SELECT * FROM preauths WHERE id = ?', [setRows[0].preauth_id]);
       const pa = paRows[0];
       const nowUtc = toMySqlUtc(req.now);

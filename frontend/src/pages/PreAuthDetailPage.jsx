@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  ArrowLeft,
   Download,
   FileText,
   Lock,
@@ -14,8 +15,9 @@ import api, { getApiError } from '../api/client';
 import { useAuth } from '../context/useAuth';
 import CoverBar from '../components/CoverBar';
 import CalculationBreakdown from '../components/CalculationBreakdown';
+import FlowStepper from '../components/FlowStepper';
 import SlaTimerBadge from '../components/SlaTimerBadge';
-import { STATUS_BADGES, formatInr, formatIst, formatDateOnly } from '../utils/format';
+import { STATUS_BADGES, formatInr, formatIst, formatDateOnly, getDefaultRouteForRole, openBlobEndpoint } from '../utils/format';
 
 const HEADS = [
   'Room rent',
@@ -32,16 +34,28 @@ function nowIstLocal() {
   return ist.toISOString().slice(0, 16);
 }
 
-async function openBlobEndpoint(url, filename) {
-  const res = await api.get(url, { responseType: 'blob' });
-  const blobUrl = URL.createObjectURL(res.data);
-  const win = window.open(blobUrl, '_blank');
-  if (!win) {
-    const a = document.createElement('a');
-    a.href = blobUrl;
-    a.download = filename;
-    a.click();
+function getRoleStageGuidance(role, status) {
+  if (role === 'hospital_desk') {
+    if (status === 'Draft') return 'Your next action: Review estimate lines and submit this draft for Medical Officer triage.';
+    if (status === 'Query') return 'Action needed: Reply to the Medical Officer query and upload any requested clinical documents.';
+    if (status === 'Approved') return 'Ready for admission: Record actual patient admission date & time once admitted.';
+    if (status === 'Admitted') return 'In-patient care: Request an enhancement (max 5) or record patient discharge.';
+    if (status === 'Discharged') return 'Billing step: Submit the final hospital bill so Claims Manager can prepare settlement.';
+    return 'Read-only view: Hospital Desk tracks TPA adjudication, settlement, and payout status here.';
   }
+  if (role === 'medical_officer') {
+    if (status === 'Submitted') return 'Triage step: Open this request for medical review to begin adjudication.';
+    if (status === 'Under review') return 'Clinical decision: Approve (at rule-calculated amount), send a query, or reject with remarks.';
+    if (status === 'Enhancement pending') return 'Enhancement triage: Review the increased estimate and approve or reject the enhancement.';
+    return 'Clinical record view: Inspect versions, calculation steps, overlapping alerts, and remarks.';
+  }
+  if (role === 'claims_manager') {
+    if (status === 'Discharged') return 'Settlement step: Once final bill is submitted, prepare or approve the itemized settlement sheet.';
+    if (status === 'Settled') return 'Disbursement step: Record NEFT / RTGS / IMPS / Cheque / UPI payout reference.';
+    if (status === 'Paid') return 'Payout audit: Inspect settled payment trail or reverse an erroneous entry.';
+    return 'Finance view: Case has not reached discharge & billing stage yet.';
+  }
+  return 'System audit view: Inspect immutable calculation ledger, remarks, attachments, and timeline.';
 }
 
 export default function PreAuthDetailPage() {
@@ -207,8 +221,12 @@ export default function PreAuthDetailPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Header */}
-      <div className="page-header" style={{ marginBottom: 4 }}>
+      {/* Breadcrumb & Header */}
+      <div>
+        <Link to={getDefaultRouteForRole(user?.role)} className="back-crumb">
+          <ArrowLeft size={14} /> Back to Workspace
+        </Link>
+        <div className="page-header" style={{ marginBottom: 4 }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <h1 className="mono" style={{ margin: 0 }}>{pa.preauth_no}</h1>
@@ -232,7 +250,7 @@ export default function PreAuthDetailPage() {
               className="btn btn-sm"
               onClick={() => openBlobEndpoint(`/preauths/${id}/approval-letter.pdf`, `approval-${pa.preauth_no}.pdf`)}
             >
-              <Download size={14} /> Approval Letter PDF (X-10)
+              <Download size={14} /> Approval Letter PDF
             </button>
           )}
           {settlement && (
@@ -241,9 +259,18 @@ export default function PreAuthDetailPage() {
               className="btn btn-sm"
               onClick={() => openBlobEndpoint(`/settlements/${id}/sheet.pdf`, `settlement-${pa.preauth_no}.pdf`)}
             >
-              <Download size={14} /> Settlement Sheet PDF (X-10)
+              <Download size={14} /> Settlement Sheet PDF
             </button>
           )}
+        </div>
+      </div>
+      </div>
+
+      {/* Lifecycle Progress Stepper & Role Action Guidance */}
+      <div className="card" style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <FlowStepper status={pa.status} />
+        <div style={{ fontSize: 12.5, color: 'var(--text-muted)', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+          <strong style={{ color: 'var(--primary)' }}>Role Workspace Note:</strong> {getRoleStageGuidance(user?.role, pa.status)}
         </div>
       </div>
 
@@ -252,7 +279,7 @@ export default function PreAuthDetailPage() {
         <div className="alert alert-warning">
           <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
           <div>
-            <strong>Overlapping Hospital Requests Alert (X-13 — Hidden from Hospitals):</strong> This member also has{' '}
+            <strong>Overlapping Hospital Alert (Hidden from Hospitals):</strong> This member also has{' '}
             {overlaps.map((o) => `${o.preauth_no} at ${o.hospital_name} (${o.status})`).join('; ')}.
           </div>
         </div>
@@ -411,7 +438,7 @@ export default function PreAuthDetailPage() {
           <div className="card-title">Medical Officer Decision (Amount Determined Strictly by Calculation Rules)</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="field">
-              <label>Ready-Made Query Text (X-09)</label>
+              <label>Quick Query Template</label>
               <select
                 className="select"
                 value=""
@@ -551,7 +578,7 @@ export default function PreAuthDetailPage() {
 
       {user?.role === 'hospital_desk' && pa.status === 'Enhancement pending' && (
         <div className="alert alert-warning">
-          <strong>Enhancement Pending Medical Officer Review:</strong> Discharge is blocked until the pending enhancement is decided (FR-17).
+          <strong>Enhancement Pending Medical Officer Review:</strong> Discharge is blocked until the pending enhancement is decided.
         </div>
       )}
 
@@ -562,7 +589,7 @@ export default function PreAuthDetailPage() {
               <span>Request Enhancement ({pa.enhancement_count} / 5 used)</span>
             </div>
             {pa.enhancement_count >= 5 ? (
-              <div className="alert alert-danger">Maximum 5 enhancements reached (BR-12).</div>
+              <div className="alert alert-danger">Maximum 5 enhancements reached.</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div className="field">
@@ -647,7 +674,7 @@ export default function PreAuthDetailPage() {
           </div>
 
           <div className="card">
-            <div className="card-title">Enter Patient Discharge (FR-17)</div>
+            <div className="card-title">Enter Patient Discharge</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div className="field">
                 <label>Discharge Date &amp; Time (IST)</label>
@@ -760,7 +787,7 @@ export default function PreAuthDetailPage() {
       {user?.role === 'hospital_desk' && pa.status === 'Discharged' && !finalBill && (
         <div className="card">
           <div className="card-title">
-            <span>Submit Final Hospital Bill (FR-18)</span>
+            <span>Submit Final Hospital Bill</span>
             <span className="mono" style={{ color: 'var(--primary)' }}>
               Total: {formatInr(initBillLines().reduce((s, x) => s + Number(x.amount || 0), 0))}
             </span>
@@ -849,7 +876,7 @@ export default function PreAuthDetailPage() {
 
       {user?.role === 'claims_manager' && pa.status === 'Discharged' && finalBill && !settlement && (
         <div className="card">
-          <div className="card-title">Prepare Settlement Sheet (FR-18)</div>
+          <div className="card-title">Prepare Settlement Sheet</div>
           <p style={{ marginTop: 0, color: 'var(--text-muted)' }}>
             Final bill of <strong className="mono">{formatInr(finalBill.billed_total)}</strong> is ready. Generate the itemized insurer/patient split sheet.
           </p>
@@ -869,7 +896,7 @@ export default function PreAuthDetailPage() {
       {user?.role === 'claims_manager' && settlement && settlement.status === 'prepared' && (
         <div className="card">
           <div className="card-title">
-            <span>Approve Settlement Sheet (FR-19)</span>
+            <span>Approve Settlement Sheet</span>
             {Boolean(settlement.requires_second_approver) && (
               <span className="badge badge-warning">Dual Approver (&gt; ₹1,00,000)</span>
             )}
@@ -902,7 +929,7 @@ export default function PreAuthDetailPage() {
 
       {user?.role === 'claims_manager' && settlement?.status === 'approved' && (
         <div className="card">
-          <div className="card-title">Payment Recording &amp; Reversal (FR-20, BR-16)</div>
+          <div className="card-title">Payment Recording &amp; Reversal</div>
           {!activePayment ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
               <div className="field">
@@ -1192,7 +1219,7 @@ export default function PreAuthDetailPage() {
 
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <strong>Attachments (X-07 — Never Deleted)</strong>
+                <strong>Attachments (Audit Retained)</strong>
                 <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
                   <Upload size={14} /> Upload Document / Photo
                   <input type="file" hidden onChange={(e) => uploadDoc(e.target.files?.[0], 'preauth')} />

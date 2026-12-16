@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Calculator, Plus, ShieldAlert, Trash2, Upload, WifiOff } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Calculator, Plus, Search, ShieldAlert, Trash2, Upload, WifiOff, X } from 'lucide-react';
 import api, { getApiError } from '../api/client';
 import CoverBar from '../components/CoverBar';
 import CalculationBreakdown from '../components/CalculationBreakdown';
@@ -30,6 +30,7 @@ export default function PreAuthFormPage({ emergencyMode = false }) {
   const initialMemberId = searchParams.get('memberId') || '';
 
   const [memberId, setMemberId] = useState(initialMemberId);
+  const [memberSearch, setMemberSearch] = useState('');
   const [diagnosisCode, setDiagnosisCode] = useState('K35');
   const [procedureCode, setProcedureCode] = useState('PROC-APP');
   const [kind, setKind] = useState(emergencyMode ? 'emergency' : 'planned');
@@ -71,6 +72,16 @@ export default function PreAuthFormPage({ emergencyMode = false }) {
   });
 
   const selectedMember = members.find((m) => String(m.member.id) === String(memberId));
+  const memberFilter = memberSearch.trim().toLowerCase();
+  const filteredMembers = memberFilter
+    ? members.filter(
+        (m) =>
+          m.member.member_no.toLowerCase().includes(memberFilter) ||
+          m.member.name.toLowerCase().includes(memberFilter) ||
+          m.policy.policy_no.toLowerCase().includes(memberFilter) ||
+          String(m.member.id) === String(memberId)
+      )
+    : members;
   const selectedProcedure = (lists?.procedures || []).find((p) => p.code === procedureCode);
   const effectiveKind = emergencyMode ? 'emergency' : kind;
   const effectiveDays = selectedProcedure?.is_day_care ? 1 : expectedDays;
@@ -179,24 +190,37 @@ export default function PreAuthFormPage({ emergencyMode = false }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div className="page-header">
-        <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {emergencyMode && <ShieldAlert size={22} color="#d97706" />}
-            {emergencyMode ? 'Emergency Quick Pre-Authorization' : 'New Cashless Pre-Authorization'}
-          </h1>
-          <p className="page-subtitle">
-            {emergencyMode
-              ? 'Fast phone-friendly emergency filing (1-hour SLA, 48-hour filing window, offline queue supported)'
-              : 'Check eligibility, preview approved amount (X-01), save Draft, or Submit for Medical Officer decision'}
-          </p>
+      <div>
+        <Link to="/desk" className="back-crumb">
+          <ArrowLeft size={14} /> Back to Hospital Desk
+        </Link>
+        <div className="page-header" style={{ marginBottom: 0 }}>
+          <div>
+            <h1 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {emergencyMode && <ShieldAlert size={22} color="#d97706" />}
+              {emergencyMode ? 'Emergency Quick Pre-Authorization' : 'New Cashless Pre-Authorization'}
+            </h1>
+            <p className="page-subtitle">
+              {emergencyMode
+                ? 'Fast 1-hour SLA emergency filing with offline draft support'
+                : 'Check eligibility, preview approved amount, save a Draft, or Submit for review'}
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <Link to="/preauths/new" className={`btn btn-sm ${!emergencyMode ? 'btn-primary' : ''}`}>
+              Planned Request
+            </Link>
+            <Link to="/emergency" className={`btn btn-sm ${emergencyMode ? 'btn-warning' : ''}`}>
+              <ShieldAlert size={14} /> Emergency (1h)
+            </Link>
+          </div>
         </div>
       </div>
 
       {!navigator.onLine && emergencyMode && (
         <div className="alert alert-warning">
           <WifiOff size={16} />
-          <span>You are currently offline. Submitting will save an offline emergency draft (X-14) to send once back online.</span>
+          <span>You are currently offline. Submitting will save an offline emergency draft to send once back online.</span>
         </div>
       )}
 
@@ -209,7 +233,7 @@ export default function PreAuthFormPage({ emergencyMode = false }) {
 
       {failures.length > 0 && (
         <div className="alert alert-danger" style={{ flexDirection: 'column', gap: 6 }}>
-          <strong>Failed Eligibility &amp; Policy Checks (BR-01 to BR-06):</strong>
+          <strong>Eligibility Checks Failed:</strong>
           <ul style={{ margin: 0, paddingLeft: 18 }}>
             {failures.map((f, i) => (
               <li key={i}>
@@ -222,7 +246,7 @@ export default function PreAuthFormPage({ emergencyMode = false }) {
 
       {duplicates.length > 0 && (
         <div className="alert alert-warning">
-          <strong>Duplicate Warning (FR-08):</strong> Found {duplicates.length} existing request(s) for this member &amp; hospital within 7 days.
+          <strong>Possible Duplicate:</strong> Found {duplicates.length} existing request(s) for this member &amp; hospital within 7 days.
         </div>
       )}
 
@@ -230,15 +254,31 @@ export default function PreAuthFormPage({ emergencyMode = false }) {
         <div className="card-title">1. Member, Admission &amp; Clinical Details</div>
         <div className="grid-2" style={{ gap: 14 }}>
           <div className="field">
-            <label>Member (Search / Select)</label>
-            <select className="select" value={memberId} onChange={(e) => setMemberId(e.target.value)} required>
-              <option value="">-- Select Member --</option>
-              {members.map((m) => (
-                <option key={m.member.id} value={m.member.id}>
-                  {m.member.member_no} — {m.member.name} ({m.policy.policy_no} | Avail: {formatInr(m.cover.available)})
-                </option>
-              ))}
-            </select>
+            <label>Member (Filter &amp; Select)</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div className="input-wrap">
+                <Search size={14} className="input-icon-left" />
+                <input
+                  className="input has-left has-right"
+                  placeholder="Quick-filter by name, MEM-101, or policy no..."
+                  value={memberSearch}
+                  onChange={(e) => setMemberSearch(e.target.value)}
+                />
+                {memberSearch && (
+                  <button type="button" className="input-icon-btn" onClick={() => setMemberSearch('')} aria-label="Clear member filter">
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+              <select className="select" value={memberId} onChange={(e) => setMemberId(e.target.value)} required>
+                <option value="">-- Select Member ({filteredMembers.length} shown) --</option>
+                {filteredMembers.map((m) => (
+                  <option key={m.member.id} value={m.member.id}>
+                    {m.member.member_no} — {m.member.name} ({m.policy.policy_no} | Avail: {formatInr(m.cover.available)})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="field">
@@ -250,7 +290,7 @@ export default function PreAuthFormPage({ emergencyMode = false }) {
           </div>
 
           <div className="field">
-            <label>Diagnosis Code (FR-07)</label>
+            <label>Diagnosis</label>
             <select className="select" value={diagnosisCode} onChange={(e) => setDiagnosisCode(e.target.value)}>
               {(lists?.diagnoses || []).map((d) => (
                 <option key={d.code} value={d.code}>
@@ -261,7 +301,7 @@ export default function PreAuthFormPage({ emergencyMode = false }) {
           </div>
 
           <div className="field">
-            <label>Procedure (BR-05 / BR-09)</label>
+            <label>Procedure</label>
             <select className="select" value={procedureCode} onChange={(e) => setProcedureCode(e.target.value)}>
               {(lists?.procedures || []).map((p) => (
                 <option key={p.code} value={p.code}>
@@ -297,7 +337,7 @@ export default function PreAuthFormPage({ emergencyMode = false }) {
             </div>
 
             <div className="field">
-              <label>Room Type (BR-08)</label>
+              <label>Room Type</label>
               <select className="select" value={roomType} onChange={(e) => setRoomType(e.target.value)}>
                 <option value="ward">Ward (1% cap/day)</option>
                 <option value="icu">ICU (2% cap/day)</option>
@@ -327,6 +367,12 @@ export default function PreAuthFormPage({ emergencyMode = false }) {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="estimate-line-header">
+            <span>Cost Head</span>
+            <span>Amount (₹)</span>
+            <span>Line Note / Non-Payable Item</span>
+            <span />
+          </div>
           {lines.map((line, idx) => (
             <div key={idx} className="estimate-line-row">
               <select
@@ -407,7 +453,7 @@ export default function PreAuthFormPage({ emergencyMode = false }) {
           </button>
 
           <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
-            <Upload size={14} /> {attachmentFile ? attachmentFile.name : 'Attach Estimate / Clinical Note (X-07)'}
+            <Upload size={14} /> {attachmentFile ? attachmentFile.name : 'Attach Estimate / Clinical Note'}
             <input
               type="file"
               hidden
@@ -416,9 +462,15 @@ export default function PreAuthFormPage({ emergencyMode = false }) {
           </label>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+        <div className="helper-hint" style={{ marginTop: 14 }}>
+          <span>
+            <strong>Preview</strong> simulates deductions without reserving balance • <strong>Draft</strong> saves progress without starting the SLA timer • <strong>Submit</strong> starts the review clock immediately.
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
           <button type="button" className="btn" disabled={busy} onClick={runPreview}>
-            <Calculator size={16} /> Check Eligibility &amp; Cost Preview (X-01)
+            <Calculator size={16} /> Check Eligibility &amp; Cost Preview
           </button>
           {!emergencyMode && (
             <button type="button" className="btn" disabled={busy} onClick={() => handleCreate(false)}>

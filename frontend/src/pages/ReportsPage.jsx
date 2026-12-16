@@ -57,7 +57,7 @@ export default function ReportsPage() {
     <div>
       <div className="page-header">
         <div>
-          <h1>Operational &amp; Financial Reports (FR-25)</h1>
+          <h1>Operational &amp; Financial Reports</h1>
           <p className="page-subtitle">Filterable registers with totals row and CSV export matching Dashboard figures</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={exportCsv}>

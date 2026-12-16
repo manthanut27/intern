@@ -291,10 +291,12 @@ router.post('/users', async (req, res, next) => {
     if (d.role === 'member' && !d.member_id) {
       return res.status(400).json({ error: 'member_id is required for member role' });
     }
+    const hospitalId = d.role === 'hospital_desk' ? d.hospital_id : null;
+    const memberId = d.role === 'member' ? d.member_id : null;
     const hash = await bcrypt.hash(d.password, 10);
     const [resDb] = await getPool().query(
       'INSERT INTO users (username, name, role, hospital_id, member_id, password_hash) VALUES (?, ?, ?, ?, ?, ?)',
-      [d.username.trim(), d.name.trim(), d.role, d.hospital_id || null, d.member_id || null, hash]
+      [d.username.trim(), d.name.trim(), d.role, hospitalId, memberId, hash]
     );
     res.status(201).json({ id: resDb.insertId });
   } catch (err) {
@@ -306,7 +308,7 @@ router.post('/users', async (req, res, next) => {
 router.patch('/users/:id', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
-    const { active, unlock } = req.body;
+    const { active, unlock, password } = req.body;
     const updates = [];
     const params = [];
     if (typeof active === 'boolean') {
@@ -315,6 +317,14 @@ router.patch('/users/:id', async (req, res, next) => {
     }
     if (unlock === true) {
       updates.push('failed_attempts = 0', 'locked_until = NULL');
+    }
+    if (typeof password === 'string' && password.length > 0) {
+      if (password.length < 6) {
+        return res.status(400).json({ error: 'Password must be at least 6 characters' });
+      }
+      const hash = await bcrypt.hash(password, 10);
+      updates.push('password_hash = ?', 'failed_attempts = 0', 'locked_until = NULL');
+      params.push(hash);
     }
     if (updates.length === 0) return res.status(400).json({ error: 'No changes requested' });
     params.push(id);

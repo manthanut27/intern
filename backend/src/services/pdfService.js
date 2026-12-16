@@ -1,7 +1,16 @@
-const PDFDocument = require('pdfkit');
 const { toIstDisplayString } = require('../rules/time');
 
-function renderApprovalLetterPdf(preauth, version, lines) {
+let cachedPdfDocument = null;
+async function getPdfDocument() {
+  if (!cachedPdfDocument) {
+    const mod = await import('pdfkit');
+    cachedPdfDocument = mod.default || mod;
+  }
+  return cachedPdfDocument;
+}
+
+async function renderApprovalLetterPdf(preauth, version, lines) {
+  const PDFDocument = await getPdfDocument();
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 50 });
     const chunks = [];
@@ -54,7 +63,8 @@ function renderApprovalLetterPdf(preauth, version, lines) {
   });
 }
 
-function renderSettlementSheetPdf(preauth, settlement, billLines, payments) {
+async function renderSettlementSheetPdf(preauth, settlement, billLines, payments) {
+  const PDFDocument = await getPdfDocument();
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 50 });
     const chunks = [];

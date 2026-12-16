@@ -1,25 +1,21 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, Search, ShieldAlert, X } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/useAuth';
 import { STATUS_BADGES, formatInr, formatIst } from '../utils/format';
 import SlaTimerBadge from '../components/SlaTimerBadge';
 
-const ALL_STATUSES = [
-  'Draft',
-  'Submitted',
-  'Under review',
-  'Query',
-  'Rejected (no response)',
-  'Approved',
-  'Rejected',
-  'Admitted',
-  'Enhancement pending',
-  'Discharged',
-  'Settled',
-  'Paid',
+const QUICK_CHIPS = [
+  { id: '', label: 'All', kind: 'all' },
+  { id: 'pending', label: 'Pending Review', kind: 'queue' },
+  { id: 'Query', label: 'Query', kind: 'status' },
+  { id: 'Approved', label: 'Approved', kind: 'status' },
+  { id: 'Admitted', label: 'Admitted', kind: 'status' },
+  { id: 'Discharged', label: 'Discharged', kind: 'status' },
+  { id: 'Settled', label: 'Settled', kind: 'status' },
+  { id: 'Paid', label: 'Paid', kind: 'status' },
 ];
 
 export default function PreAuthListPage() {
@@ -28,6 +24,7 @@ export default function PreAuthListPage() {
   const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || '');
   const [queueFilter, setQueueFilter] = useState(searchParams.get('queue') || '');
   const [emergencyOnly, setEmergencyOnly] = useState(searchParams.get('emergency') === '1');
+  const [searchText, setSearchText] = useState('');
 
   const { data: preauths = [], isLoading } = useQuery({
     queryKey: ['preauths', statusFilter, queueFilter, emergencyOnly],
@@ -49,72 +46,71 @@ export default function PreAuthListPage() {
     setSearchParams(p);
   };
 
+  const selectChip = (chip) => {
+    if (chip.kind === 'queue') {
+      setQueueFilter(chip.id);
+      setStatusFilter('');
+      applyParams('', chip.id, emergencyOnly);
+    } else {
+      setStatusFilter(chip.id);
+      setQueueFilter('');
+      applyParams(chip.id, '', emergencyOnly);
+    }
+  };
+
+  const q = searchText.trim().toLowerCase();
+  const visiblePreauths = q
+    ? preauths.filter(
+        (pa) =>
+          pa.preauth_no.toLowerCase().includes(q) ||
+          pa.member_name.toLowerCase().includes(q) ||
+          pa.member_no.toLowerCase().includes(q) ||
+          pa.hospital_name.toLowerCase().includes(q) ||
+          pa.diagnosis_name.toLowerCase().includes(q)
+      )
+    : preauths;
+
   return (
-    <div>
-      <div className="page-header">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="page-header" style={{ marginBottom: 0 }}>
         <div>
-          <h1>
-            {queueFilter === 'pending'
-              ? 'Medical Officer Review Queue (Oldest First)'
-              : 'Pre-Authorizations & Claims'}
-          </h1>
+          <h1>{queueFilter === 'pending' ? 'Pending Review Queue' : 'All Cases'}</h1>
           <p className="page-subtitle">
             {user?.role === 'hospital_desk'
-              ? `Showing records for ${user.hospital_name} only`
-              : user?.role === 'medical_officer'
-                ? 'Sorted oldest first by submission time; breached and emergency cases highlighted'
-                : 'Track pre-authorizations, enhancements, discharges, settlements, and payments'}
+              ? `Showing cases for ${user.hospital_name}`
+              : 'Search by case ID, patient, hospital, or filter by stage'}
           </p>
         </div>
         {user?.role === 'hospital_desk' && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <Link className="btn btn-warning" to="/emergency">
-              <ShieldAlert size={16} /> Emergency Quick
+            <Link className="btn btn-warning btn-sm" to="/emergency">
+              <ShieldAlert size={15} /> Emergency (1h)
             </Link>
-            <Link className="btn btn-primary" to="/preauths/new">
-              + New Pre-Auth
+            <Link className="btn btn-primary btn-sm" to="/preauths/new">
+              + New Request
             </Link>
           </div>
         )}
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
-          <div className="field" style={{ minWidth: 200 }}>
-            <label>Status</label>
-            <select
-              className="select"
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setQueueFilter('');
-                applyParams(e.target.value, '', emergencyOnly);
-              }}
-            >
-              <option value="">All Statuses</option>
-              {ALL_STATUSES.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
+      <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="input-wrap" style={{ flex: 1, minWidth: 220 }}>
+            <Search size={15} className="input-icon-left" />
+            <input
+              className="input has-left has-right"
+              placeholder="Search PA number, patient name, member ID, hospital..."
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+            />
+            {searchText && (
+              <button type="button" className="input-icon-btn" onClick={() => setSearchText('')} aria-label="Clear search">
+                <X size={14} />
+              </button>
+            )}
           </div>
 
-          <div className="field" style={{ minWidth: 180 }}>
-            <label>Queue View</label>
-            <select
-              className="select"
-              value={queueFilter}
-              onChange={(e) => {
-                setQueueFilter(e.target.value);
-                setStatusFilter('');
-                applyParams('', e.target.value, emergencyOnly);
-              }}
-            >
-              <option value="">All Requests</option>
-              <option value="pending">Pending Decision Queue</option>
-            </select>
-          </div>
-
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, paddingBottom: 8, fontWeight: 600, cursor: 'pointer' }}>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
             <input
               type="checkbox"
               checked={emergencyOnly}
@@ -123,25 +119,82 @@ export default function PreAuthListPage() {
                 applyParams(statusFilter, queueFilter, e.target.checked);
               }}
             />
-            Emergency Only (X-06)
+            Emergency Only
           </label>
+
+          {(searchText || statusFilter || queueFilter || emergencyOnly) && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setSearchText('');
+                setStatusFilter('');
+                setQueueFilter('');
+                setEmergencyOnly(false);
+                setSearchParams({});
+              }}
+            >
+              Reset Filters
+            </button>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {QUICK_CHIPS.map((chip) => {
+              const active =
+                chip.kind === 'queue'
+                  ? queueFilter === chip.id
+                  : chip.kind === 'status'
+                    ? statusFilter === chip.id
+                    : !statusFilter && !queueFilter;
+              return (
+                <button
+                  key={chip.label}
+                  type="button"
+                  className={`btn btn-sm ${active ? 'btn-primary' : ''}`}
+                  onClick={() => selectChip(chip)}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+            Showing <strong>{visiblePreauths.length}</strong> of {preauths.length}
+          </span>
         </div>
       </div>
 
       <div className="card">
         {isLoading ? (
-          <div>Loading pre-authorizations...</div>
-        ) : preauths.length === 0 ? (
-          <div style={{ color: 'var(--text-muted)' }}>No pre-authorizations match the selected filters.</div>
+          <div>Loading cases...</div>
+        ) : visiblePreauths.length === 0 ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, color: 'var(--text-muted)' }}>
+            <span>No cases match your current search or filter.</span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setSearchText('');
+                setStatusFilter('');
+                setQueueFilter('');
+                setEmergencyOnly(false);
+                setSearchParams({});
+              }}
+            >
+              Show All Cases
+            </button>
+          </div>
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Pre-Auth No</th>
+                  <th>Case No</th>
                   <th>Hospital</th>
                   <th>Member</th>
-                  <th>Diagnosis / Proc</th>
+                  <th>Diagnosis / Procedure</th>
                   <th>Type</th>
                   <th>Status</th>
                   <th>SLA Timer</th>
@@ -150,7 +203,7 @@ export default function PreAuthListPage() {
                 </tr>
               </thead>
               <tbody>
-                {preauths.map((pa) => (
+                {visiblePreauths.map((pa) => (
                   <tr key={pa.id}>
                     <td>
                       <Link to={`/preauths/${pa.id}`} className="mono" style={{ fontWeight: 700 }}>
@@ -180,11 +233,6 @@ export default function PreAuthListPage() {
                     </td>
                     <td>
                       <span className={`badge ${STATUS_BADGES[pa.status] || 'badge-slate'}`}>{pa.status}</span>
-                      {pa.settlement_status && (
-                        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-                          Settlement: {pa.settlement_status}
-                        </div>
-                      )}
                     </td>
                     <td>
                       <SlaTimerBadge preauth={pa} />
